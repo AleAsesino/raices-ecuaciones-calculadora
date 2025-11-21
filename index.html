@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Métodos de Raíces</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        h2 {
+            color: #007bff;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 10px;
+            margin-bottom: 25px;
+        }
+        .input-group, .method-box {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+        .method-box h3 {
+            background-color: #f0f8ff;
+            color: #0056b3;
+            padding: 10px;
+            margin: -15px -15px 15px -15px;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        input[type="text"], input[type="number"] {
+            width: calc(100% - 22px);
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .input-pair {
+            display: flex;
+            gap: 10px;
+        }
+        .input-pair input {
+            width: 50%;
+        }
+        button {
+            background-color: #28a745;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 15px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #1e7e34;
+        }
+        .resultado {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #e6ffe6;
+            border: 1px solid #c3e6cb;
+            border-radius: 4px;
+            word-wrap: break-word; /* Para manejar números largos */
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .hint {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Calculadora de Métodos de Raíces (Iteración Única)</h2>
+    
+    <div class="input-group">
+        <h3>Funciones a Evaluar</h3>
+        <label for="fx">Función $f(x)$ (Ej: x**3 - Math.exp(0.8*x) - 20):</label>
+        <input type="text" id="fx" value="x**3 - Math.exp(0.8*x) - 20">
+        <label for="fprimex">Derivada $f'(x)$ (Solo para Newton-Raphson):</label>
+        <input type="text" id="fprimex" value="3*x**2 - 0.8*Math.exp(0.8*x)">
+        <p class="hint">⚠️ Usa <code>Math.exp()</code>, <code>Math.sin()</code>, <code>Math.cos()</code>, <code>x**n</code> y <code>*</code> para multiplicación.</p>
+    </div>
+
+    <div class="method-box">
+        <h3>1. Método de Newton-Raphson</h3>
+        <label for="xi_newton">Punto Inicial $x_i$:</label>
+        <input type="number" id="xi_newton" value="3.5" step="any">
+        <button onclick="calcularNewton()">Calcular $x_{i+1}$</button>
+        <div class="resultado" id="res_newton"></div>
+    </div>
+
+    <div class="method-box">
+        <h3>2. Método de la Bisección</h3>
+        <label>Intervalo $[a, b]$ donde $f(a)$ y $f(b)$ tienen signo opuesto:</label>
+        <div class="input-pair">
+            <input type="number" id="a_biseccion" value="3" step="any" placeholder="Valor de 'a'">
+            <input type="number" id="b_biseccion" value="4" step="any" placeholder="Valor de 'b'">
+        </div>
+        <button onclick="calcularBiseccion()">Calcular Nuevo Intervalo y $c$</button>
+        <div class="resultado" id="res_biseccion"></div>
+    </div>
+
+    <div class="method-box">
+        <h3>3. Método de la Secante</h3>
+        <label>Dos Puntos Iniciales $x_{i-1}$ y $x_i$:</label>
+        <div class="input-pair">
+            <input type="number" id="x_prev_secante" value="3" step="any" placeholder="Valor de xᵢ₋₁">
+            <input type="number" id="x_curr_secante" value="4" step="any" placeholder="Valor de xᵢ">
+        </div>
+        <button onclick="calcularSecante()">Calcular $x_{i+1}$</button>
+        <div class="resultado" id="res_secante"></div>
+    </div>
+</div>
+
+<script>
+    // --- UTILITIES ---
+
+    // Función que crea una función JavaScript a partir de una cadena de texto
+    function createFunction(expression) {
+        try {
+            // Asegura que 'x' esté definido como argumento
+            return new Function('x', 'return ' + expression);
+        } catch (e) {
+            return null; // Devuelve null si hay un error de sintaxis
+        }
+    }
+
+    // --- MÉTODOS DE CÁLCULO ---
+
+    function calcularNewton() {
+        const fxString = document.getElementById('fx').value;
+        const fprimexString = document.getElementById('fprimex').value;
+        const xi = parseFloat(document.getElementById('xi_newton').value);
+        const resDiv = document.getElementById('res_newton');
+
+        const f = createFunction(fxString);
+        const fprime = createFunction(fprimexString);
+
+        if (!f || !fprime || isNaN(xi)) {
+            resDiv.innerHTML = '<span class="error">Error: Revisa la sintaxis de las funciones o el valor inicial.</span>';
+            return;
+        }
+
+        const fx_i = f(xi);
+        const fprime_xi = fprime(xi);
+
+        if (Math.abs(fprime_xi) < 1e-10) {
+            resDiv.innerHTML = '<span class="error">¡Advertencia! Derivada f\'(xᵢ) es cero. El método falla.</span>';
+            return;
+        }
+
+        // Fórmula: x_{i+1} = x_i - f(x_i) / f'(x_i)
+        const x_i_mas_1 = xi - (fx_i / fprime_xi);
+
+        resDiv.innerHTML = `
+            <p><strong>xᵢ:</strong> ${xi.toFixed(6)}</p>
+            <p><strong>f(xᵢ):</strong> ${fx_i.toFixed(6)}</p>
+            <p><strong>f'(xᵢ):</strong> ${fprime_xi.toFixed(6)}</p>
+            <hr>
+            <p style="font-size: 1.2em; color: #007bff;"><strong>xᵢ₊₁ = ${x_i_mas_1.toFixed(12)}</strong></p>
+        `;
+        
+        // ✨ LÍNEA CORREGIDA PARA LA ITERACIÓN ✨
+        document.getElementById('xi_newton').value = x_i_mas_1;
+    }
+
+    function calcularBiseccion() {
+        const fxString = document.getElementById('fx').value;
+        let a = parseFloat(document.getElementById('a_biseccion').value);
+        let b = parseFloat(document.getElementById('b_biseccion').value);
+        const resDiv = document.getElementById('res_biseccion');
+
+        const f = createFunction(fxString);
+
+        if (!f || isNaN(a) || isNaN(b)) {
+            resDiv.innerHTML = '<span class="error">Error: Revisa la sintaxis de f(x) o los límites a/b.</span>';
+            return;
+        }
+
+        const fa = f(a);
+        const fb = f(b);
+
+        if (fa * fb >= 0) {
+            resDiv.innerHTML = '<span class="error">¡Advertencia! f(a) y f(b) tienen el mismo signo. No se garantiza una raíz en el intervalo.</span>';
+            return;
+        }
+
+        // Fórmula: c = (a + b) / 2
+        const c = (a + b) / 2;
+        const fc = f(c);
+
+        let nuevo_a, nuevo_b;
+
+        if (fa * fc < 0) {
+            // La raíz está en [a, c]
+            nuevo_a = a;
+            nuevo_b = c;
+        } else {
+            // La raíz está en [c, b]
+            nuevo_a = c;
+            nuevo_b = b;
+        }
+
+        resDiv.innerHTML = `
+            <p><strong>a:</strong> ${a.toFixed(6)}, <strong>f(a):</strong> ${fa.toFixed(6)}</p>
+            <p><strong>b:</strong> ${b.toFixed(6)}, <strong>f(b):</strong> ${fb.toFixed(6)}</p>
+            <hr>
+            <p style="font-size: 1.2em; color: #007bff;"><strong>Punto Medio c = ${c.toFixed(12)}</strong> (f(c) = ${fc.toFixed(6)})</p>
+            <p><strong>Nuevo Intervalo:</strong> [${nuevo_a.toFixed(6)}, ${nuevo_b.toFixed(6)}]</p>
+        `;
+
+        // Opcional: actualiza los campos para la siguiente iteración (si deseas)
+        document.getElementById('a_biseccion').value = nuevo_a;
+        document.getElementById('b_biseccion').value = nuevo_b;
+    }
+
+    function calcularSecante() {
+        const fxString = document.getElementById('fx').value;
+        const xi_prev = parseFloat(document.getElementById('x_prev_secante').value); // x_{i-1}
+        const xi_curr = parseFloat(document.getElementById('x_curr_secante').value); // x_i
+        const resDiv = document.getElementById('res_secante');
+
+        const f = createFunction(fxString);
+
+        if (!f || isNaN(xi_prev) || isNaN(xi_curr)) {
+            resDiv.innerHTML = '<span class="error">Error: Revisa la sintaxis de f(x) o los puntos iniciales.</span>';
+            return;
+        }
+
+        const f_prev = f(xi_prev);
+        const f_curr = f(xi_curr);
+
+        const denominador = f_curr - f_prev;
+
+        if (Math.abs(denominador) < 1e-10) {
+            resDiv.innerHTML = '<span class="error">¡Advertencia! El denominador es cero o muy pequeño. El método falla.</span>';
+            return;
+        }
+
+        // Fórmula: x_{i+1} = x_i - f(x_i) * (x_i - x_{i-1}) / (f(x_i) - f(x_{i-1}))
+        const x_i_mas_1 = xi_curr - f_curr * (xi_curr - xi_prev) / denominador;
+
+        resDiv.innerHTML = `
+            <p><strong>xᵢ₋₁:</strong> ${xi_prev.toFixed(6)} | <strong>f(xᵢ₋₁):</strong> ${f_prev.toFixed(6)}</p>
+            <p><strong>xᵢ:</strong> ${xi_curr.toFixed(6)} | <strong>f(xᵢ):</strong> ${f_curr.toFixed(6)}</p>
+            <hr>
+            <p style="font-size: 1.2em; color: #007bff;"><strong>xᵢ₊₁ = ${x_i_mas_1.toFixed(12)}</strong></p>
+        `;
+
+        // Opcional: actualiza los campos para la siguiente iteración
+        document.getElementById('x_prev_secante').value = xi_curr;
+        document.getElementById('x_curr_secante').value = x_i_mas_1;
+    }
+
+    // Ejecutar un cálculo inicial (Problema 1)
+    window.onload = calcularNewton;
+</script>
+
+</body>
+</html>
